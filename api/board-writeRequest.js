@@ -31,7 +31,7 @@ export const fileUpload = formData => {
         method: 'POST',
         body: formData,
     });
-
+q
     return result;
 };
 
