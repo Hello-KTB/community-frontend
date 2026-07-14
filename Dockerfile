@@ -1,14 +1,7 @@
-FROM node:22
-
+FROM node:20-alpine
 WORKDIR /app
-
-ENV NODE_ENV=production
-
 COPY package*.json ./
-RUN npm ci --omit=dev
-
+RUN npm install --production
 COPY . .
-
-EXPOSE 8082
-
+EXPOSE 3000
 CMD ["node", "app.js"]
