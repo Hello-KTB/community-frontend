@@ -1,5 +1,5 @@
 # 워크플로 이름(GitHub Actions 탭에 표시됨)
-name: Express CI/CD Pipeline
+name: Frontend CI/CD Pipeline
 
 # 언제 실행할 것인가 (Trigger)
 on:
@@ -12,51 +12,62 @@ on:
 
 # 할 일 목록 (Jobs)
 jobs:
-  # 빌드  
-  build:
+  # 빌드 및 배포
+  build-and-deploy:
     # 실행 환경 (리눅스 우분투 최신 버전)
     runs-on: ubuntu-latest
 
     # 실행 단계 (Steps)
     steps:
-        # 1. 리포지토리 내려받기
-      - name: Checkout repository
+      # 1. 내 코드 내려받기
+      - name: Checkout code
         uses: actions/checkout@v7
 
-        # 2. Node.js 세팅
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      # 2. Docker Hub 로그인
+      - name: Login To Docker Hub
+        uses: docker/login-action@v4
         with:
-          node-version: '22'
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
 
-        # 3. 의존성 설치
-      - name: Install dependencies
-        run: npm install
-
-  # 배포
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      # 3. Docker 이미지 빌드 & Push
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
         with:
-          node-version: '22'
+          context: .
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/community-frontend:latest
+          build-args: |
+            PROFILE=prod
 
-      - name: Install dependencies
-        run: npm install
 
-      - name: Deploy to server
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          SERVER: ${{ secrets.SERVER }}
-          USER: ${{ secrets.USER }}
+      # 4. AWS 인증
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-northeast-2
+
+      # 5. EC2에 배포 명령 전송
+      - name: Deploy to Frontend EC2
+        id: deploy
         run: |
-          eval "$(ssh-agent -s)"
-          echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add - > /dev/null
-          ssh -o StrictHostKeyChecking=no $USER@$SERVER 'bash -s' < ./deploy.sh
+          COMMAND_ID=$(aws ssm send-command \
+            --instance-ids ${{ secrets.AWS_INSTANCE_ID_FRONTEND }} \
+            --document-name "AWS-RunShellScript" \
+            --parameters '{"commands":["/home/ubuntu/app/deploy.sh"]}' \
+            --query "Command.CommandId" \
+            --output text)
+          echo "command_id=$COMMAND_ID" >> $GITHUB_OUTPUT
+        
+        # 6. 배포 결과 확인
+      - name: Check deployment result
+        run: |
+          sleep 30s
+          aws ssm list-command-invocations \
+            --details \
+            --instance-id ${{ secrets.AWS_INSTANCE_ID_FRONTEND }} \
+            --command-id "${{ steps.deploy.outputs.command_id }}" \
+            --query "CommandInvocations[].CommandPlugins[].{Status:Status,Output:Output}" \
+            --output table
