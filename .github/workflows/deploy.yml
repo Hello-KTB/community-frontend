@@ -1,0 +1,61 @@
+# 워크플로 이름(GitHub Actions 탭에 표시됨)
+name: Express CI/CD Pipeline
+
+# 언제 실행할 것인가 (Trigger)
+on:
+  push:
+    branches:
+      - main # main 브랜치에 push 될 때마다 실행
+  pull_request:
+    branches:
+      - main # main 브랜치에 pull-request 될 때마다 실행
+
+# 할 일 목록 (Jobs)
+jobs:
+  # 빌드  
+  build:
+    # 실행 환경 (리눅스 우분투 최신 버전)
+    runs-on: ubuntu-latest
+
+    # 실행 단계 (Steps)
+    steps:
+        # 1. 리포지토리 내려받기
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+        # 2. Node.js 세팅
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+        # 3. 의존성 설치
+      - name: Install dependencies
+        run: npm install
+
+  # 배포
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Deploy to server
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SERVER: ${{ secrets.SERVER }}
+          USER: ${{ secrets.USER }}
+        run: |
+          echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add - > /dev/null
+          ssh -o StrictHostKeyChecking=no $USER@$SERVER 'bash -s' < ./deploy.sh
