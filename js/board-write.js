@@ -137,16 +137,18 @@ const changeEventHandler = async (event, uid) => {
             return;
         }
 
-        const formData = new FormData();
-        formData.append('postFile', file);
-
-        // 파일 업로드를 위한 POST 요청 실행
+        // 파일 업로드를 위한 Presigned URL + S3 직접 업로드 실행
         try {
-            const { ok, data } = await fileUpload(formData);
+            // FormData 없이 file 객체 자체를 전달합니다.
+            const { ok, data } = await fileUpload(file);
             if (!ok) throw new Error('서버 응답 오류');
+            
+            // S3에 업로드 완료된 최종 이미지 URL을 localStorage에 저장
             localStorage.setItem('postFileUrl', data.fileUrl);
+            console.log('S3 업로드 성공! 파일 URL:', data.fileUrl);
         } catch (error) {
             console.error('업로드 중 오류 발생:', error);
+            alert('이미지 업로드에 실패했습니다.');
         }
     } else if (uid === 'imagePreviewText') {
         localStorage.removeItem('postFileUrl');

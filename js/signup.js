@@ -240,17 +240,17 @@ const uploadProfileImage = () => {
                 return;
             }
 
-            const formData = new FormData();
-            formData.append('profileImage', file);
-
-            // 파일 업로드를 위한 POST 요청 실행
+            // Presigned URL을 활용한 S3 direct 업로드
             try {
-                const { ok, data } = await fileUpload(formData);
+                const { ok, data } = await fileUpload(file);
                 if (!ok) throw new Error('서버 응답 오류');
+                
+                // 업로드 성공 후 반환된 S3 fileUrl을 localStorage에 저장
                 localStorage.setItem(
                     'profileImageUrl',
                     data.profileImageUrl,
                 );
+                console.log('프로필 이미지 S3 업로드 성공:', data.profileImageUrl);
             } catch (error) {
                 console.error('업로드 중 오류 발생:', error);
             }

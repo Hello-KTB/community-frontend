@@ -68,12 +68,21 @@ const setBoardDetail = data => {
 
     // 바디 정보
     const contentImgElement = document.querySelector('.contentImg');
-    const fileUrl = resolveImageUrl(data.fileUrl) || resolveImageUrl(data.filePath);
-    if (fileUrl) {
-        console.log(fileUrl);
+    const rawImageUrl = data.fileUrl || data.attachFileUrl || data.imageUrl || data.postImage || data.filePath;
+    const validFileUrl = resolveImageUrl(rawImageUrl);
+    //const fileUrl = resolveImageUrl(data.fileUrl) || resolveImageUrl(data.filePath);
+    if (rawImageUrl && validFileUrl) {
+        console.log('게시글 이미지 URL:', validFileUrl);
+        contentImgElement.innerHTML = ''; // 기존 내부 요소 초기화
+        
         const img = document.createElement('img');
-        img.src = fileUrl;
+        img.src = validFileUrl;
+        img.alt = '게시글 첨부 이미지';
+        
         contentImgElement.appendChild(img);
+        contentImgElement.style.display = 'block'; // 이미지가 있을 경우 영역 표시
+    } else {
+        contentImgElement.style.display = 'none'; // 이미지가 없으면 영역 숨김
     }
     const contentElement = document.querySelector('.content');
     contentElement.textContent = data.content;

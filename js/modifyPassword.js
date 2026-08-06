@@ -12,7 +12,7 @@ import {
 const button = document.querySelector('#signupBtn');
 
 const DEFAULT_PROFILE_IMAGE = '../public/image/profile/default.jpg';
-const HTTP_CREATED = 201;
+const HTTP_OK = 200; // 👈 201 -> 200 OK로 수정!
 
 const dataResponse = await authCheck();
 const data = await dataResponse.json();
@@ -29,7 +29,7 @@ const modifyData = {
 const observeData = () => {
     const { password, passwordCheck } = modifyData;
 
-    // id, pw, pwck, nickname, profile 값이 모두 존재하는지 확인
+    // password, passwordCheck 값이 모두 존재하고 일치하는지 확인
     if (!password || !passwordCheck || password !== passwordCheck) {
         button.disabled = true;
         button.style.backgroundColor = '#ACA0EB';
@@ -68,7 +68,6 @@ const blurEventHandler = async (event, uid) => {
         const helperElement = document.querySelector(
             `.inputBox p[name="${uid}"]`,
         );
-        // pw 입력란의 현재 값
         const password = modifyData.password;
 
         if (value == '' || value == null) {
@@ -93,26 +92,40 @@ const addEventForInputElements = () => {
     });
 };
 
-const modifyPassword = async () => {
+const modifyPassword = async (event) => {
+    if (event) event.preventDefault(); // 👈 폼 제출로 인한 중복 요청 방지
+    
+    if (button.disabled) return;
+    button.disabled = true; // 👈 중복 클릭 방지
+
     const { password } = modifyData;
 
-    const { status } = await changePassword(password);
+    try {
+        const { status } = await changePassword(password);
 
-    if (status == HTTP_CREATED) {
-        try {
-            await fetch(`${getServerUrl()}/v1/auth/logout`, {
-                method: 'POST',
-                credentials: 'include',
+        // 💡 백엔드가 200 OK를 반환하므로 HTTP_OK(200)로 체크합니다!
+        if (status === HTTP_OK) {
+            try {
+                // 💡 DELETE /v1/auth/tokens 로 변경하여 정상 로그아웃 처리
+                await fetch(`${getServerUrl()}/v1/auth/tokens`, {
+                    method: 'DELETE',
+                    credentials: 'include',
+                });
+            } catch (error) {
+                console.error('로그아웃 요청 실패:', error);
+            }
+            
+            localStorage.clear();
+            Dialog('비밀번호 변경 완료', '비밀번호가 변경되었습니다. 다시 로그인 해주세요.', () => {
+                location.href = '/html/login.html';
             });
-        } catch (error) {
-            console.error('로그아웃 요청 실패:', error);
+        } else {
+            Dialog('비밀번호 변경 실패', '비밀번호 변경 처리에 실패했습니다.');
+            button.disabled = false;
         }
-        localStorage.clear();
-        location.href = '/html/login.html';
-    } else {
-        Dialog('비밀번호 변경 실패', () => {
-            location.href = '/html/modifyPassword.html';
-        });
+    } catch (error) {
+        console.error('비밀번호 변경 에러:', error);
+        button.disabled = false;
     }
 };
 

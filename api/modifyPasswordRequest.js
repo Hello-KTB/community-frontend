@@ -1,7 +1,7 @@
 import { getServerUrl } from '../utils/function.js';
 import { requestJson } from '../utils/request.js';
 
-export const changePassword = async password => {
+export const changePassword = async newPassword => {
     const result = requestJson(`${getServerUrl()}/v1/users/me/password`, {
         method: 'PATCH',
         headers: {
@@ -9,7 +9,7 @@ export const changePassword = async password => {
         },
         credentials: 'include',
         body: JSON.stringify({
-            password,
+            newPassword: newPassword,
         }),
     });
     return result;

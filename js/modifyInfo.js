@@ -10,6 +10,7 @@ import {
 } from '../utils/function.js';
 import { userModify, userDelete } from '../api/modifyInfoRequest.js';
 import { requestJson } from '../utils/request.js';
+import { fileUpload } from '../api/signupRequest.js';
 
 const emailTextElement = document.querySelector('#id');
 const nicknameInputElement = document.querySelector('#nickname');
@@ -114,29 +115,22 @@ const changeEventHandler = async (event, uid) => {
             changeData.nickname = authData.data.nickname;
         }
     } else if (uid == 'profile') {
-        // 사용자가 선택한 파일
         const file = event.target.files[0];
         console.log(changeData.profileImageUrl);
+        
         if (!file) {
             localStorage.removeItem('profileImageUrl');
             profilePreview.src = DEFAULT_PROFILE_IMAGE;
             changeData.profileImageUrl = null;
             if (removeProfileButton) removeProfileButton.style.display = 'none';
         } else {
-            const formData = new FormData();
-            formData.append('profileImage', file);
-
-            // 파일 업로드를 위한 POST 요청 실행
+            // Presigned URL 발급 및 S3 direct 업로드 실행
             try {
-                const { ok, data } = await requestJson(
-                    `${getServerUrl()}/v1/users/upload/profile-image`,
-                    {
-                        method: 'POST',
-                        body: formData,
-                    },
-                );
+                const { ok, data } = await fileUpload(file);
 
                 if (!ok) throw new Error('서버 응답 오류');
+
+                // S3 업로드 성공 후 새로 생성된 fileUrl 저장
                 localStorage.setItem(
                     'profileImageUrl',
                     data.profileImageUrl,
@@ -165,7 +159,7 @@ const sendModifyData = async () => {
         } else {
             const { status } = await userModify(changeData);
 
-            if (status === HTTP_CREATED) {
+            if (status === HTTP_OK) {
                 localStorage.removeItem('profileImageUrl');
                 saveToastMessage('수정완료');
                 location.href = '/html/modifyInfo.html';
@@ -185,8 +179,8 @@ const deleteAccount = async () => {
 
         if (status === HTTP_OK) {
             try {
-                await requestJson(`${getServerUrl()}/v1/auth/logout`, {
-                    method: 'POST',
+                await requestJson(`${getServerUrl()}/v1/auth/tokens`, {
+                    method: 'DELETE',
                     credentials: 'include',
                 });
             } catch (error) {

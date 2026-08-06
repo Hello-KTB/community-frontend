@@ -12,7 +12,7 @@ export const getServerUrl = () => {
 
     const host = window.location.hostname;
     return host.includes('localhost')
-        ? 'http://localhost:8080'
+        ? 'http://localhost:8081'
         : `https://${host}`;
 };
 
