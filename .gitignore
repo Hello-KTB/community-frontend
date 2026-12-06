@@ -11,3 +11,9 @@ yarn-error.log*
 pnpm-debug.log*
 /.cache
 .DS_Store
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
